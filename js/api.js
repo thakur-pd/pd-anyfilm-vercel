@@ -35,7 +35,7 @@ export const GENRES = [
 export function getConfig() {
   return {
     lang: localStorage.getItem("pdaf_lang") || "en",
-    serverId: localStorage.getItem("pdaf_server") || "moviebox",
+    serverId: localStorage.getItem("pdaf_server") || "vidlink",
     ambient: localStorage.getItem("pdaf_ambient") !== "0"
   };
 }

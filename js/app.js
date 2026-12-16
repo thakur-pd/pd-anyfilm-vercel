@@ -481,8 +481,20 @@ async function openDownloadPicker(item, se = 1, ep = 1) {
     const streams = (data.streams || []).sort((a, b) => (parseInt(b.quality, 10) || 0) - (parseInt(a.quality, 10) || 0));
 
     if (!streams.length) {
-      document.getElementById("dlSheetSub").textContent = "Direct MP4 not found on MovieBox for this title.";
-      list.innerHTML = `<p class="muted-text">Try searching with Hindi/English alternate title or play via Embed Servers inside the player.</p>`;
+      document.getElementById("dlSheetSub").textContent = "Direct MP4 downloads require the native Android / TV app";
+      list.innerHTML = `
+        <div class="glass-panel">
+          <p class="muted-text" style="margin-top:0;">Web browsers &amp; cloud servers cannot pull direct MovieBox MP4 files directly. You can stream right here in HD or install the native Android / TV app for 1-tap offline MP4 downloads:</p>
+          <div class="download-links">
+            <button type="button" class="btn-red" id="dlFallbackWatchBtn">▶ Stream Now in HD</button>
+            <a class="pill-btn" href="https://github.com/thakur-pd/pd-anyfilm/releases/download/v1.1.0/Pd-AnyFilm-v1.1.0.apk" target="_blank" rel="noopener noreferrer">📱 Android APK</a>
+            <a class="pill-btn" href="https://github.com/thakur-pd/pd-anyfilm/releases/download/v1.1.0/Pd-AnyFilm-TV-v1.1.0.apk" target="_blank" rel="noopener noreferrer">📺 Android TV APK</a>
+          </div>
+        </div>`;
+      document.getElementById("dlFallbackWatchBtn").onclick = () => {
+        sheet.hidden = true;
+        startPlay(item, se, ep);
+      };
       return;
     }
 

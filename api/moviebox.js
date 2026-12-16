@@ -1,6 +1,13 @@
 const crypto = require("crypto");
 
-const BASE = "https://api.inmoviebox.com";
+const HOSTS = [
+  "https://api6.aoneroom.com",
+  "https://apig.inmoviebox.com",
+  "https://api5.aoneroom.com",
+  "https://api4sg.aoneroom.com",
+  "https://api.inmoviebox.com"
+];
+let ACTIVE_BASE = HOSTS[0];
 const SIGN_KEY = Buffer.from("76iRl07s0xSN9jqmEWAt79EBJZulIQIsV64FZr2O", "base64");
 
 let cachedToken = null;
@@ -14,12 +21,14 @@ function normalizeTitle(s) {
   return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-async function signedRequest(method, endpoint, bodyStr = "", token = "") {
+async function signedRequest(method, endpoint, bodyStr = "", token = "", baseOverride = "") {
+  const baseUrl = baseOverride || ACTIVE_BASE;
+  const hostName = new URL(baseUrl).hostname;
   const ts = String(Date.now());
   const revTs = ts.split("").reverse().join("");
   const clientToken = `${ts},${md5(revTs)}`;
-  const u = new URL(BASE + endpoint);
-  u.searchParams.set("host", "api.inmoviebox.com");
+  const u = new URL(baseUrl + endpoint);
+  u.searchParams.set("host", hostName);
   const sortedQ = [...u.searchParams.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([k, v]) => `${k}=${v}`)
@@ -65,7 +74,7 @@ async function signedRequest(method, endpoint, bodyStr = "", token = "") {
     lang: "en",
     os: "android",
     "X-Timestamp": ts,
-    Referer: "https://api.inmoviebox.com/",
+    Referer: `${baseUrl}/`,
     "X-Client-Token": clientToken,
     "x-tr-signature": sig,
     "X-Play-Mode": "2",
@@ -90,13 +99,19 @@ async function getToken(forceRefresh = false) {
     cachedDeviceId = crypto.randomUUID().replace(/-/g, "");
   }
   const body = JSON.stringify({ device_id: cachedDeviceId, deviceId: cachedDeviceId });
-  const res = await signedRequest("POST", "/wefeed-mobile-bff/user-api/visitor-login", body, "");
-  const tok = res?.json?.data?.token;
-  if (tok) {
-    cachedToken = tok;
-    tokenFetchedAt = Date.now();
+  for (const h of HOSTS) {
+    try {
+      const res = await signedRequest("POST", "/wefeed-mobile-bff/user-api/visitor-login", body, "", h);
+      const tok = res?.json?.data?.token;
+      if (tok) {
+        ACTIVE_BASE = h;
+        cachedToken = tok;
+        tokenFetchedAt = Date.now();
+        return tok;
+      }
+    } catch (_) {}
   }
-  return tok || "";
+  return "";
 }
 
 async function runAuthed(method, endpoint, bodyStr = "") {

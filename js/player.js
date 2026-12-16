@@ -197,6 +197,12 @@ export async function openTheater({ item, season = 1, episode = 1, onEpChange })
   const videoEl = document.getElementById("directVideoEl");
   const iframe = document.getElementById("playerIframe");
   const overlay = document.getElementById("playerLoadingOverlay");
+
+  if (theaterState.mode === "embed" && theaterState.tmdbNumericId) {
+    activateCurrentPlayback();
+    return;
+  }
+
   videoEl.hidden = true;
   iframe.hidden = true;
   overlay.hidden = false;
@@ -211,13 +217,13 @@ export async function openTheater({ item, season = 1, episode = 1, onEpChange })
 
   if (!theaterState.streams.length && theaterState.tmdbNumericId) {
     theaterState.mode = "embed";
-  } else if (theaterState.streams.length && cfg.serverId === "moviebox") {
+  } else if (theaterState.streams.length) {
     theaterState.mode = "direct";
   }
 
   if (!theaterState.streams.length && !theaterState.tmdbNumericId) {
     overlay.hidden = false;
-    document.getElementById("playerLoadingText").textContent = "No playable MP4 found for this title — try searching TMDB or another match.";
+    document.getElementById("playerLoadingText").textContent = "No playable stream found — please try another title.";
     return;
   }
 
