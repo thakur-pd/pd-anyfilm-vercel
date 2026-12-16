@@ -1,155 +1,276 @@
-import { getConfig, posterSrc } from "./api.js";
+import { getConfig, movieboxPlay, posterSrc } from "./api.js";
 
-export const SERVERS = [
+export const EMBED_SERVERS = [
   { id: "vidlink", name: "VidLink HD", movie: (id) => `https://vidlink.pro/movie/${id}`, tv: (id, s, e) => `https://vidlink.pro/tv/${id}/${s}/${e}` },
-  { id: "vidsrc_to", name: "VidSrc.to", movie: (id) => `https://vidsrc.to/embed/movie/${id}`, tv: (id, s, e) => `https://vidsrc.to/embed/tv/${id}/${s}/${e}` },
+  { id: "vidsrc_cc", name: "VidSrc CC", movie: (id) => `https://vidsrc.cc/v2/embed/movie/${id}`, tv: (id, s, e) => `https://vidsrc.cc/v2/embed/tv/${id}/${s}/${e}` },
+  { id: "vidsrc_icu", name: "VidSrc ICU", movie: (id) => `https://vidsrc.icu/embed/movie/${id}`, tv: (id, s, e) => `https://vidsrc.icu/embed/tv/${id}/${s}/${e}` },
+  { id: "embedsu", name: "Embed.su", movie: (id) => `https://embed.su/embed/movie/${id}`, tv: (id, s, e) => `https://embed.su/embed/tv/${id}/${s}/${e}` },
   { id: "autoembed", name: "AutoEmbed", movie: (id) => `https://player.autoembed.cc/embed/movie/${id}`, tv: (id, s, e) => `https://player.autoembed.cc/embed/tv/${id}/${s}/${e}` },
-  { id: "vidsrc_pm", name: "VidPrime", movie: (id) => `https://vidsrc.pm/embed/movie/${id}`, tv: (id, s, e) => `https://vidsrc.pm/embed/tv/${id}/${s}/${e}` },
-  { id: "vidsrc_xyz", name: "VidSrc.xyz", movie: (id) => `https://vidsrc.xyz/embed/movie/${id}`, tv: (id, s, e) => `https://vidsrc.xyz/embed/tv/${id}/${s}/${e}` },
-  { id: "embedwave", name: "EmbedWave", movie: (id) => `https://embedwave.cc/embed/movie/${id}`, tv: (id, s, e) => `https://embedwave.cc/embed/tv/${id}/${s}/${e}` },
-  { id: "multiembed", name: "MultiEmbed", movie: (id) => `https://multiembed.mov/?video_id=${id}&tmdb=1`, tv: (id, s, e) => `https://multiembed.mov/?video_id=${id}&tmdb=1&s=${s}&e=${e}` },
-  { id: "twoembed", name: "2Embed", movie: (id) => `https://www.2embed.cc/embed/${id}`, tv: (id, s, e) => `https://www.2embed.cc/embedtv/${id}&s=${s}&e=${e}` },
+  { id: "smashystream", name: "SmashyStream", movie: (id) => `https://player.smashy.stream/movie/${id}`, tv: (id, s, e) => `https://player.smashy.stream/tv/${id}?s=${s}&e=${e}` },
   { id: "moviesapi", name: "MoviesAPI", movie: (id) => `https://moviesapi.club/movie/${id}`, tv: (id, s, e) => `https://moviesapi.club/tv/${id}-${s}-${e}` }
 ];
 
-let hlsPlayer = null;
-let tvSampleTimer = null;
+let liveHls = null;
+let theaterState = null;
+let ambientRaf = 0;
 
-export function syncAmbientButtons() {
-  const on = getConfig().ambient;
-  for (const id of ["playerAmbientFrame", "tvAmbientFrame"]) {
-    document.getElementById(id)?.classList.toggle("is-ambient", on);
-  }
-  for (const id of ["playerAmbientBtn", "tvAmbientBtn"]) {
-    const b = document.getElementById(id);
-    if (!b) continue;
-    b.classList.toggle("is-active", on);
-    b.textContent = on ? "✨ Ambient: ON" : "✨ Ambient: OFF";
+function stopAmbientCanvas() {
+  if (ambientRaf) {
+    cancelAnimationFrame(ambientRaf);
+    ambientRaf = 0;
   }
 }
 
-export function toggleAmbientMode() {
+function startAmbientSampling(videoEl, canvasEl) {
+  stopAmbientCanvas();
+  const ctx = canvasEl?.getContext("2d", { willReadFrequently: false });
+  if (!ctx || !videoEl) return;
+
+  let lastDraw = 0;
+  const tick = (now) => {
+    ambientRaf = requestAnimationFrame(tick);
+    if (videoEl.paused || videoEl.ended || videoEl.readyState < 2) return;
+    if (now - lastDraw < 140) return;
+    lastDraw = now;
+    try {
+      ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
+    } catch (_) {
+      stopAmbientCanvas();
+    }
+  };
+  ambientRaf = requestAnimationFrame(tick);
+}
+
+export function applyAmbientVisuals() {
+  const on = getConfig().ambient;
+  document.querySelectorAll(".ambient-shell").forEach((el) => {
+    el.classList.toggle("ambient-off", !on);
+  });
+  const btn = document.getElementById("ambientToggleBtn");
+  const liveBtn = document.getElementById("liveAmbientToggle");
+  const setBtn = document.getElementById("settingAmbientBtn");
+  if (btn) btn.textContent = on ? "✨ Ambient ON" : "✨ Ambient OFF";
+  if (liveBtn) liveBtn.textContent = on ? "✨ Ambient ON" : "✨ Ambient OFF";
+  if (setBtn) setBtn.textContent = on ? "ON" : "OFF";
+}
+
+export function toggleAmbient() {
   const next = !getConfig().ambient;
   localStorage.setItem("pdaf_ambient", next ? "1" : "0");
-  syncAmbientButtons();
+  applyAmbientVisuals();
 }
 
-export function mountTheaterPlayer({ item, season = 1, episode = 1, episodes = [], onChangeEp }) {
-  const serverId = localStorage.getItem("pdaf_session_srv") || getConfig().serverId;
-  const srv = SERVERS.find((s) => s.id === serverId) || SERVERS[0];
+function renderTheaterControls() {
+  const qStrip = document.getElementById("playerQualityStrip");
+  const sBar = document.getElementById("playerServerBar");
+  if (!theaterState) return;
 
-  const titleEl = document.getElementById("playerTitle");
-  titleEl.textContent = item.type === "tv" ? `${item.title} · S${season} E${episode}` : item.title;
-
-  const blurEl = document.getElementById("playerAmbientBlur");
-  blurEl.style.backgroundImage = `url('${posterSrc(item.backdrop_path || item.poster_path, true)}')`;
-
-  const iframe = document.getElementById("playerIframe");
-  iframe.src = item.type === "tv" ? srv.tv(item.id, season, episode) : srv.movie(item.id);
-
-  const bar = document.getElementById("playerServerBar");
-  bar.innerHTML = "";
-  SERVERS.forEach((s) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = `filter-chip${s.id === srv.id ? " is-active" : ""}`;
-    b.textContent = s.name;
-    b.addEventListener("click", () => {
-      localStorage.setItem("pdaf_session_srv", s.id);
-      mountTheaterPlayer({ item, season, episode, episodes, onChangeEp });
-    });
-    bar.appendChild(b);
-  });
-
-  const nextBtn = document.getElementById("playerNextEpBtn");
-  const epRow = document.getElementById("playerEpRow");
-  const epPills = document.getElementById("playerEpPills");
-  if (item.type === "tv" && episodes.length) {
-    epRow.hidden = false;
-    epPills.innerHTML = "";
-    episodes.forEach((ep) => {
+  if (theaterState.streams.length) {
+    qStrip.hidden = false;
+    qStrip.innerHTML = "";
+    theaterState.streams.forEach((st, idx) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = `filter-chip${ep.episode_number === episode ? " is-active" : ""}`;
-      b.textContent = `E${ep.episode_number}`;
-      b.addEventListener("click", () => onChangeEp(ep.episode_number));
-      epPills.appendChild(b);
+      b.className = `server-pill${theaterState.mode === "direct" && theaterState.streamIdx === idx ? " is-active" : ""}`;
+      b.textContent = `${st.quality}${st.sizeLabel ? ` · ${st.sizeLabel}` : ""}`;
+      b.onclick = () => {
+        theaterState.mode = "direct";
+        theaterState.streamIdx = idx;
+        activateCurrentPlayback();
+      };
+      qStrip.appendChild(b);
     });
-    const hasNext = episodes.some((ep) => ep.episode_number === episode + 1);
-    nextBtn.hidden = !hasNext;
-    nextBtn.onclick = () => onChangeEp(episode + 1);
   } else {
-    epRow.hidden = true;
+    qStrip.hidden = true;
+    qStrip.innerHTML = "";
+  }
+
+  sBar.innerHTML = "";
+  if (theaterState.streams.length) {
+    const mbBtn = document.createElement("button");
+    mbBtn.type = "button";
+    mbBtn.className = `server-pill${theaterState.mode === "direct" ? " is-active" : ""}`;
+    mbBtn.textContent = "MovieBox Direct MP4 (Ad-Free)";
+    mbBtn.onclick = () => {
+      theaterState.mode = "direct";
+      activateCurrentPlayback();
+    };
+    sBar.appendChild(mbBtn);
+  }
+
+  if (theaterState.tmdbNumericId) {
+    EMBED_SERVERS.forEach((srv) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `server-pill${theaterState.mode === "embed" && theaterState.embedId === srv.id ? " is-active" : ""}`;
+      b.textContent = srv.name;
+      b.onclick = () => {
+        theaterState.mode = "embed";
+        theaterState.embedId = srv.id;
+        activateCurrentPlayback();
+      };
+      sBar.appendChild(b);
+    });
+  }
+}
+
+function activateCurrentPlayback() {
+  if (!theaterState) return;
+  const videoEl = document.getElementById("directVideoEl");
+  const iframe = document.getElementById("playerIframe");
+  const canvas = document.getElementById("ambientCanvas");
+  const loadOverlay = document.getElementById("playerLoadingOverlay");
+  loadOverlay.hidden = true;
+
+  renderTheaterControls();
+
+  if (theaterState.mode === "direct" && theaterState.streams[theaterState.streamIdx]) {
+    const st = theaterState.streams[theaterState.streamIdx];
+    iframe.hidden = true;
+    iframe.src = "about:blank";
+    videoEl.hidden = false;
+    videoEl.innerHTML = "";
+    theaterState.captions.forEach((cap, i) => {
+      const track = document.createElement("track");
+      track.kind = "subtitles";
+      track.label = cap.lang;
+      track.src = cap.url;
+      if (i === 0) track.default = true;
+      videoEl.appendChild(track);
+    });
+    videoEl.src = st.proxiedUrl || st.url;
+    videoEl.play().catch(() => {});
+    startAmbientSampling(videoEl, canvas);
+  } else if (theaterState.tmdbNumericId) {
+    stopAmbientCanvas();
+    videoEl.pause();
+    videoEl.removeAttribute("src");
+    videoEl.hidden = true;
+    const srv = EMBED_SERVERS.find((s) => s.id === theaterState.embedId) || EMBED_SERVERS[0];
+    iframe.hidden = false;
+    iframe.src = theaterState.type === "tv"
+      ? srv.tv(theaterState.tmdbNumericId, theaterState.season, theaterState.episode)
+      : srv.movie(theaterState.tmdbNumericId);
+  }
+  applyAmbientVisuals();
+}
+
+export async function openTheater({ item, season = 1, episode = 1, onEpChange }) {
+  const cfg = getConfig();
+  const isMbOnly = String(item.id || "").startsWith("mb_");
+  const tmdbNumericId = isMbOnly ? "" : String(item.id || "");
+  const mbId = item.mbId || (isMbOnly ? String(item.id).replace(/^mb_/, "") : "");
+
+  theaterState = {
+    item,
+    type: item.type || "movie",
+    tmdbNumericId,
+    mbId,
+    season,
+    episode,
+    streams: [],
+    captions: [],
+    mode: cfg.serverId === "moviebox" || isMbOnly ? "direct" : "embed",
+    embedId: cfg.serverId === "moviebox" ? "vidlink" : cfg.serverId,
+    streamIdx: 0
+  };
+
+  document.getElementById("playerTitle").textContent = item.title || "Now Playing";
+  document.getElementById("playerSub").textContent = item.type === "tv" ? `Season ${season} • Episode ${episode}` : (item.year || "Movie HD");
+
+  const glow = document.getElementById("playerAmbientFallback");
+  glow.style.backgroundImage = `url(${posterSrc(item.backdrop_path || item.poster_path, false)})`;
+  applyAmbientVisuals();
+
+  const prevBtn = document.getElementById("playerPrevEpBtn");
+  const nextBtn = document.getElementById("playerNextEpBtn");
+  if (item.type === "tv" && onEpChange) {
+    prevBtn.hidden = episode <= 1;
+    nextBtn.hidden = false;
+    prevBtn.onclick = () => onEpChange(season, Math.max(1, episode - 1));
+    nextBtn.onclick = () => onEpChange(season, episode + 1);
+  } else {
+    prevBtn.hidden = true;
     nextBtn.hidden = true;
   }
 
-  syncAmbientButtons();
+  const videoEl = document.getElementById("directVideoEl");
+  const iframe = document.getElementById("playerIframe");
+  const overlay = document.getElementById("playerLoadingOverlay");
+  videoEl.hidden = true;
+  iframe.hidden = true;
+  overlay.hidden = false;
+  document.getElementById("playerLoadingText").textContent = "Resolving MovieBox Ad-Free HD Stream...";
+
+  try {
+    const cleanTitle = String(item.title || "").replace(/\[.*?\]/g, "").trim();
+    const res = await movieboxPlay({ mbId, title: cleanTitle, type: item.type || "movie", se: season, ep: episode });
+    theaterState.streams = (res.streams || []).sort((a, b) => (parseInt(b.quality, 10) || 0) - (parseInt(a.quality, 10) || 0));
+    theaterState.captions = res.captions || [];
+  } catch (_) {}
+
+  if (!theaterState.streams.length && theaterState.tmdbNumericId) {
+    theaterState.mode = "embed";
+  } else if (theaterState.streams.length && cfg.serverId === "moviebox") {
+    theaterState.mode = "direct";
+  }
+
+  if (!theaterState.streams.length && !theaterState.tmdbNumericId) {
+    overlay.hidden = false;
+    document.getElementById("playerLoadingText").textContent = "No playable MP4 found for this title — try searching TMDB or another match.";
+    return;
+  }
+
+  activateCurrentPlayback();
 }
 
-export function stopTheaterPlayer() {
+export function stopTheater() {
+  stopAmbientCanvas();
+  const videoEl = document.getElementById("directVideoEl");
   const iframe = document.getElementById("playerIframe");
+  if (videoEl) {
+    videoEl.pause();
+    videoEl.removeAttribute("src");
+  }
   if (iframe) iframe.src = "about:blank";
 }
 
-export function playLiveChannelStream(ch) {
-  const wrap = document.getElementById("tvPlayerWrap");
-  const video = document.getElementById("tvVideoEl");
-  document.getElementById("tvChannelTitle").textContent = `${ch.name} · ${ch.group}`;
+export function playLiveChannel(ch) {
+  const wrap = document.getElementById("livePlayerWrap");
+  const video = document.getElementById("liveVideoEl");
+  const glow = document.getElementById("liveAmbientGlow");
+  document.getElementById("liveNowTitle").textContent = ch.name;
+  glow.style.backgroundImage = ch.logo ? `url(${ch.logo})` : "radial-gradient(circle, #e50914 0%, #14080a 70%)";
   wrap.hidden = false;
-  syncAmbientButtons();
+  applyAmbientVisuals();
 
-  if (hlsPlayer) {
-    hlsPlayer.destroy();
-    hlsPlayer = null;
+  if (liveHls) {
+    liveHls.destroy();
+    liveHls = null;
   }
-  stopLiveAmbientSampler();
 
-  // Route through Cloudflare CORS proxy if HTTP or external M3U8
-  const streamUrl = ch.url.startsWith("http://") || ch.url.includes(".m3u8")
-    ? `/api/proxy?url=${encodeURIComponent(ch.url)}`
-    : ch.url;
-
-  if (window.Hls && window.Hls.isSupported() && ch.url.includes(".m3u8")) {
-    hlsPlayer = new window.Hls({ enableWorker: true });
-    hlsPlayer.loadSource(streamUrl);
-    hlsPlayer.attachMedia(video);
+  const streamUrl = `/api/proxy?url=${encodeURIComponent(ch.url)}`;
+  if (window.Hls && window.Hls.isSupported()) {
+    liveHls = new window.Hls({ enableWorker: true, lowLatencyMode: true });
+    liveHls.loadSource(streamUrl);
+    liveHls.attachMedia(video);
+    liveHls.on(window.Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
   } else {
     video.src = streamUrl;
-  }
-  video.play().catch(() => {});
-
-  const canvas = document.getElementById("tvAmbientCanvas");
-  const ctx = canvas?.getContext("2d");
-  if (ctx) {
-    tvSampleTimer = window.setInterval(() => {
-      if (!getConfig().ambient || video.paused || video.readyState < 2) return;
-      try {
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      } catch (_) {
-        stopLiveAmbientSampler();
-      }
-    }, 90);
+    video.play().catch(() => {});
   }
   wrap.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-export function stopLiveAmbientSampler() {
-  if (tvSampleTimer) {
-    clearInterval(tvSampleTimer);
-    tvSampleTimer = null;
-  }
-}
-
 export function stopLiveChannel() {
-  stopLiveAmbientSampler();
-  if (hlsPlayer) {
-    hlsPlayer.destroy();
-    hlsPlayer = null;
+  if (liveHls) {
+    liveHls.destroy();
+    liveHls = null;
   }
-  const v = document.getElementById("tvVideoEl");
-  if (v) {
-    v.pause();
-    v.removeAttribute("src");
+  const video = document.getElementById("liveVideoEl");
+  if (video) {
+    video.pause();
+    video.removeAttribute("src");
   }
-  document.getElementById("tvPlayerWrap").hidden = true;
+  document.getElementById("livePlayerWrap").hidden = true;
 }

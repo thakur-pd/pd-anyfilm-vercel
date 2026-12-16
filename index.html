@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Pd AnyFilm">
   <meta name="mobile-web-app-capable" content="yes">
-  <title>Pd AnyFilm — Stream Cinema, OTT &amp; Live TV</title>
+  <title>Pd AnyFilm — Movies, Series, OTT &amp; Live TV</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/logo.jpg">
   <link rel="icon" type="image/jpeg" href="/logo.jpg">
@@ -16,277 +16,395 @@
   <script defer src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js"></script>
 </head>
 <body>
+  <!-- Splash Screen matching Pd AnyFilm App -->
+  <div class="splash-overlay" id="splashOverlay" aria-hidden="true">
+    <div class="splash-inner">
+      <img src="/logo.jpg" alt="Pd AnyFilm" class="splash-logo" width="110" height="110">
+      <h1 class="splash-title"><span class="crimson">Pd</span> AnyFilm</h1>
+      <p class="splash-sub">Made by PD Bhai ❤️❤️</p>
+      <div class="splash-spinner"></div>
+    </div>
+  </div>
+
   <div class="app-shell">
-    <!-- Top Header (Desktop Nav + Brand + Language Toggle) -->
+    <!-- Top Header -->
     <header class="app-topbar" id="appTopbar">
       <button type="button" class="brand-btn" data-route="home" aria-label="Pd AnyFilm Home">
-        <img src="/logo.jpg" alt="Pd AnyFilm" class="brand-logo" width="38" height="38">
+        <img src="/logo.jpg" alt="Pd AnyFilm" class="brand-logo" width="36" height="36">
         <span class="brand-word"><span class="crimson">Pd</span> AnyFilm</span>
       </button>
 
       <nav class="desktop-nav" aria-label="Main navigation">
         <button type="button" class="nav-pill is-active" data-route="home" data-i18n="navHome">Home</button>
         <button type="button" class="nav-pill" data-route="search" data-i18n="navSearch">Search</button>
-        <button type="button" class="nav-pill" data-route="ott" data-i18n="navOtt">OTT Hub</button>
         <button type="button" class="nav-pill" data-route="livetv" data-i18n="navLive">Live TV</button>
-        <button type="button" class="nav-pill" data-route="library" data-i18n="navLib">Library</button>
+        <button type="button" class="nav-pill" data-route="download" data-i18n="navDownload">Download</button>
+        <button type="button" class="nav-pill" data-route="settings" data-i18n="navSettings">Settings</button>
       </nav>
 
       <div class="top-actions">
         <button type="button" class="pill-btn" id="langBtn">EN / हिन्दी</button>
-        <button type="button" class="pill-btn" id="iosGuideBtn" data-route="library" data-i18n="installApp">Install App</button>
+        <button type="button" class="pill-btn pill-btn-red" id="quickSearchBtn" data-route="search" aria-label="Search">🔍</button>
       </div>
     </header>
 
-    <!-- Main Screen Router Container (True Separate Full-Screen Views) -->
     <main class="screen-host" id="screenHost">
-      <!-- SCREEN 1: HOME -->
+      <!-- SCREEN 1: HOME (Matches HomeScreen.kt: Hero -> OTT Icons -> Category Chips -> Rails) -->
       <section class="screen is-active" id="view-home" data-screen="home">
         <section class="hero-carousel" aria-roledescription="carousel" aria-label="Featured titles">
           <div class="hero-track" id="heroTrack"></div>
           <div class="hero-dots" id="heroDots" role="tablist" aria-label="Choose slide"></div>
         </section>
 
-        <section class="rail-section">
-          <h2 class="rail-title" data-i18n="ottPlatforms">OTT Platforms</h2>
+        <!-- OTT Platform Icons Row directly beneath Hero -->
+        <section class="ott-row-wrap">
           <div class="ott-scroller" id="homeOttRow"></div>
         </section>
 
+        <!-- Category Filter Chips beneath OTT Row -->
+        <section class="home-chips-wrap">
+          <div class="chip-scroller" id="homeCategoryChips"></div>
+        </section>
+
+        <!-- Continue Watching -->
         <section class="rail-section" id="continueRailWrap" hidden>
           <h2 class="rail-title" data-i18n="continueWatching">Continue Watching</h2>
           <div class="poster-rail" id="continueRail"></div>
         </section>
 
-        <section class="rail-section">
-          <h2 class="rail-title" data-i18n="trendingToday">Trending Today</h2>
-          <div class="poster-rail" id="trendingRail"></div>
+        <!-- Filtered / Active Category Grid (shown when non-'all' chip chosen) -->
+        <section class="rail-section" id="filteredHomeWrap" hidden>
+          <div class="section-head">
+            <h2 class="rail-title" id="filteredHomeTitle">Movies</h2>
+          </div>
+          <div class="poster-grid" id="filteredHomeGrid"></div>
         </section>
 
-        <section class="rail-section">
-          <h2 class="rail-title" data-i18n="hindiHits">Hindi &amp; Indian Hits</h2>
-          <div class="poster-rail" id="hindiRail"></div>
-        </section>
+        <!-- Default Home Thematic Rails -->
+        <div id="defaultHomeRails">
+          <section class="rail-section">
+            <h2 class="rail-title" data-i18n="trendingNow">Trending Now</h2>
+            <div class="poster-rail" id="trendingRail"></div>
+          </section>
 
-        <section class="rail-section">
-          <h2 class="rail-title" data-i18n="popularSeries">Popular Web Series</h2>
-          <div class="poster-rail" id="seriesRail"></div>
-        </section>
+          <section class="rail-section">
+            <h2 class="rail-title" data-i18n="indianCinema">Bollywood &amp; Indian Cinema</h2>
+            <div class="poster-rail" id="indianRail"></div>
+          </section>
 
-        <section class="rail-section">
-          <h2 class="rail-title" data-i18n="topAnime">Top Anime</h2>
-          <div class="poster-rail" id="animeRail"></div>
-        </section>
+          <section class="rail-section">
+            <h2 class="rail-title" data-i18n="popularSeries">Popular Web Series</h2>
+            <div class="poster-rail" id="seriesRail"></div>
+          </section>
+
+          <section class="rail-section">
+            <h2 class="rail-title" data-i18n="animeHits">Top Anime</h2>
+            <div class="poster-rail" id="animeRail"></div>
+          </section>
+
+          <section class="rail-section">
+            <h2 class="rail-title" data-i18n="actionThriller">Action &amp; Thriller</h2>
+            <div class="poster-rail" id="actionRail"></div>
+          </section>
+
+          <section class="rail-section">
+            <h2 class="rail-title" data-i18n="scifiFantasy">Sci-Fi &amp; Fantasy</h2>
+            <div class="poster-rail" id="scifiRail"></div>
+          </section>
+        </div>
       </section>
 
-      <!-- SCREEN 2: SEARCH & DISCOVER -->
-      <section class="screen" id="view-search" data-screen="search" hidden>
-        <div class="screen-pad">
-          <form class="search-row" id="searchForm">
-            <input type="search" id="searchInput" class="glass-field" placeholder="Search movies, series, anime…" autocomplete="off">
-            <button type="submit" class="btn-red" data-i18n="searchBtn">Search</button>
-          </form>
-          <div class="chip-scroller" id="typeChips">
-            <button type="button" class="filter-chip is-active" data-type="all">All</button>
-            <button type="button" class="filter-chip" data-type="movie">Movies</button>
-            <button type="button" class="filter-chip" data-type="tv">Web Series</button>
-            <button type="button" class="filter-chip" data-type="hi">Hindi Hits</button>
-            <button type="button" class="filter-chip" data-type="anime">Anime</button>
+      <!-- SCREEN 1B: OTT HUB DRILL-DOWN (Opens when tapping any OTT Icon on Home) -->
+      <section class="screen" id="view-ott" data-screen="ott">
+        <div class="subpage-header">
+          <button type="button" class="back-btn" id="ottBackBtn">← <span data-i18n="back">Back</span></button>
+          <div class="ott-banner-title">
+            <span class="ott-badge-pill" id="ottActiveBadge">OTT</span>
+            <h1 class="screen-heading" id="ottHubHeading">Netflix Hub</h1>
           </div>
-          <div class="chip-scroller" id="genreChips"></div>
-          <h2 class="rail-title" id="searchHeading">Discover</h2>
+        </div>
+        <div class="search-bar-wrap" style="margin-bottom:14px;">
+          <input type="search" id="ottSearchInput" class="glass-input" placeholder="Filter inside platform...">
+        </div>
+        <div class="poster-grid" id="ottGrid"></div>
+      </section>
+
+      <!-- SCREEN 2: SEARCH (MovieBox Direct + TMDB Combined) -->
+      <section class="screen" id="view-search" data-screen="search">
+        <div class="screen-pad">
+          <h1 class="screen-heading" data-i18n="searchHeading">Search Movies, Series &amp; Hindi Dubbed</h1>
+          <div class="search-bar-wrap">
+            <input type="search" id="searchInput" class="glass-input" placeholder="Search Bollywood, Hollywood, Anime, Dual Audio..." autocomplete="off">
+            <button type="button" class="btn-red" id="searchGoBtn" data-i18n="searchBtn">Search</button>
+          </div>
+          <div class="chip-scroller" id="searchTypeChips">
+            <button type="button" class="chip is-active" data-type="all">All</button>
+            <button type="button" class="chip" data-type="movie">Movies</button>
+            <button type="button" class="chip" data-type="tv">Web Series</button>
+          </div>
+          <div class="chip-scroller" id="genreChipRow"></div>
+
+          <div id="mbSearchSection" hidden>
+            <h2 class="rail-title" style="padding:12px 0 8px;">MovieBox Direct (Ad-Free MP4 + Hindi Dubbed)</h2>
+            <div class="poster-grid" id="mbSearchGrid"></div>
+          </div>
+
+          <h2 class="rail-title" id="tmdbSearchTitle" style="padding:14px 0 8px;" hidden>More Results</h2>
           <div class="poster-grid" id="searchGrid"></div>
         </div>
       </section>
 
-      <!-- SCREEN 3: OTT HUB -->
-      <section class="screen" id="view-ott" data-screen="ott" hidden>
+      <!-- SCREEN 3: LIVE TV -->
+      <section class="screen" id="view-livetv" data-screen="livetv">
         <div class="screen-pad">
-          <h1 class="page-heading" data-i18n="ottHub">OTT Streaming Hub</h1>
-          <div class="ott-hub-grid" id="ottHubGrid"></div>
-          <h2 class="rail-title" id="ottCatalogTitle">Netflix Hits</h2>
-          <div class="poster-grid" id="ottCatalogGrid"></div>
+          <div class="livetv-head">
+            <div>
+              <h1 class="screen-heading" data-i18n="liveTvHeading">Live TV Channels</h1>
+              <p class="muted-text" data-i18n="liveTvSub">Indian &amp; Global IPTV with Edge CORS Proxy + Ambient Glow</p>
+            </div>
+            <button type="button" class="pill-btn" id="loadIndiaTvBtn" data-i18n="reloadChannels">Reload India</button>
+          </div>
+
+          <div class="livetv-stage" id="livePlayerWrap" hidden>
+            <div class="ambient-shell">
+              <div class="ambient-backdrop" id="liveAmbientGlow"></div>
+              <div class="video-frame-16x9">
+                <video id="liveVideoEl" controls playsinline webkit-playsinline autoplay muted crossorigin="anonymous"></video>
+              </div>
+            </div>
+            <div class="live-now-bar">
+              <span class="live-dot">LIVE</span>
+              <strong id="liveNowTitle">Channel</strong>
+              <button type="button" class="pill-btn" id="liveAmbientToggle">✨ Ambient ON</button>
+              <button type="button" class="pill-btn" id="closeLiveBtn">✕</button>
+            </div>
+          </div>
+
+          <div class="search-bar-wrap">
+            <input type="search" id="liveSearchInput" class="glass-input" placeholder="Filter channels (News, Sports, Movies, Music)...">
+          </div>
+          <div class="chip-scroller" id="liveCategoryChips"></div>
+
+          <details class="m3u-accordion">
+            <summary data-i18n="customM3u">Custom M3U Playlist URL</summary>
+            <div class="m3u-form">
+              <input type="url" id="customM3uInput" class="glass-input" placeholder="https://example.com/playlist.m3u">
+              <button type="button" class="btn-red" id="loadCustomM3uBtn" data-i18n="loadBtn">Load</button>
+            </div>
+          </details>
+
+          <div class="channel-grid" id="channelGrid"></div>
         </div>
       </section>
 
-      <!-- SCREEN 4: LIVE TV (HLS + REAL-TIME AMBIENT MODE) -->
-      <section class="screen" id="view-livetv" data-screen="livetv" hidden>
+      <!-- SCREEN 4: DOWNLOADS (Direct MP4 Queue & Quality Downloader) -->
+      <section class="screen" id="view-download" data-screen="download">
         <div class="screen-pad">
-          <h1 class="page-heading" data-i18n="liveTvTitle">Live TV Channels</h1>
-          <div class="glass-card tv-toolbar">
-            <form class="search-row" id="m3uForm">
-              <input type="url" id="m3uInput" class="glass-field" value="https://iptv-org.github.io/iptv/countries/in.m3u" placeholder="Paste M3U playlist URL…">
-              <button type="submit" class="btn-red" data-i18n="loadBtn">Load</button>
-            </form>
-            <div class="chip-scroller" id="tvPresetRow">
-              <button type="button" class="filter-chip is-active" data-m3u="https://iptv-org.github.io/iptv/countries/in.m3u">India TV</button>
-              <button type="button" class="filter-chip" data-m3u="https://iptv-org.github.io/iptv/categories/movies.m3u">Movies</button>
-              <button type="button" class="filter-chip" data-m3u="https://iptv-org.github.io/iptv/categories/sports.m3u">Sports</button>
-              <button type="button" class="filter-chip" data-m3u="https://iptv-org.github.io/iptv/categories/news.m3u">News</button>
+          <div class="livetv-head">
+            <div>
+              <h1 class="screen-heading" data-i18n="downloadHeading">Downloads &amp; Offline Queue</h1>
+              <p class="muted-text" data-i18n="downloadSub">Direct HD MP4 downloads with quality &amp; file size selection</p>
             </div>
-            <input type="search" id="tvSearchInput" class="glass-field" placeholder="Filter channels…">
+            <button type="button" class="pill-btn" id="clearDownloadsBtn">Clear</button>
           </div>
 
-          <div class="tv-player-wrap" id="tvPlayerWrap" hidden>
-            <div class="player-top-strip">
-              <strong id="tvChannelTitle">Live Channel</strong>
-              <div class="top-actions">
-                <button type="button" class="filter-chip is-active" id="tvAmbientBtn">✨ Ambient: ON</button>
-                <button type="button" class="pill-btn" id="tvCloseBtn">✕ Close</button>
-              </div>
-            </div>
-            <div class="ambient-frame is-ambient" id="tvAmbientFrame">
-              <canvas id="tvAmbientCanvas" class="ambient-canvas" width="48" height="27" aria-hidden="true"></canvas>
-              <div class="ambient-halo" aria-hidden="true"></div>
-              <video id="tvVideoEl" class="video-surface" controls playsinline autoplay crossorigin="anonymous"></video>
-            </div>
-          </div>
-
-          <div class="tv-channels-grid" id="tvChannelsGrid"></div>
+          <div class="download-list" id="downloadList"></div>
         </div>
       </section>
 
-      <!-- SCREEN 5: LIBRARY, INSTALL GUIDE & SETTINGS -->
-      <section class="screen" id="view-library" data-screen="library" hidden>
+      <!-- SCREEN 5: SETTINGS (Watchlist, History, Server, Language, APKs, PD Bhai Info) -->
+      <section class="screen" id="view-settings" data-screen="settings">
         <div class="screen-pad">
-          <div class="section-row-head">
-            <h2 class="rail-title" data-i18n="watchlist">My Watchlist</h2>
-            <button type="button" class="pill-btn" id="clearWatchlistBtn">Clear</button>
+          <div class="settings-profile-card">
+            <img src="/logo.jpg" alt="Pd AnyFilm" width="56" height="56" class="settings-avatar">
+            <div>
+              <h1 class="screen-heading" style="margin:0;"><span class="crimson">Pd</span> AnyFilm</h1>
+              <p class="muted-text" style="margin:4px 0 0;">Made by PD Bhai ❤️❤️ • Telegram: <a href="https://t.me/krishna8602pd" target="_blank" rel="noopener noreferrer" class="crimson-link">@krishna8602pd</a></p>
+            </div>
           </div>
-          <div class="poster-rail" id="watchlistRail"></div>
 
-          <div class="settings-split">
-            <article class="glass-card">
-              <h2 class="rail-title" data-i18n="appSettings">App &amp; Player Settings</h2>
-              <label class="field-lbl" for="defaultServerSel" data-i18n="defServer">Default Streaming Server</label>
-              <select id="defaultServerSel" class="glass-field"></select>
+          <div class="settings-grid">
+            <div class="glass-panel">
+              <h2 class="panel-title" data-i18n="playbackPreferences">Playback &amp; Experience</h2>
+              <label class="field-label">Streaming Priority</label>
+              <select id="defaultServerSelect" class="glass-input">
+                <option value="moviebox">MovieBox Direct MP4 (Ad-Free HD + Download)</option>
+                <option value="vidlink">VidLink Multi-Server</option>
+                <option value="vidsrc_cc">VidSrc CC</option>
+                <option value="vidsrc_icu">VidSrc ICU</option>
+                <option value="embedsu">Embed.su</option>
+                <option value="autoembed">AutoEmbed</option>
+                <option value="smashystream">SmashyStream</option>
+                <option value="moviesapi">MoviesAPI</option>
+              </select>
 
-              <label class="field-lbl" for="customKeyInput">Custom TMDB Key (Optional)</label>
-              <input type="text" id="customKeyInput" class="glass-field" placeholder="Built-in key active">
-
-              <div class="hero-btns">
-                <button type="button" class="btn-red" id="saveCfgBtn">Save Settings</button>
-                <span class="red-note" id="cfgStatus"></span>
+              <div class="toggle-row">
+                <span>YouTube Ambient Mode Glow</span>
+                <button type="button" class="pill-btn" id="settingAmbientBtn">ON</button>
               </div>
-            </article>
-
-            <article class="glass-card">
-              <div class="brand-lockup">
-                <img src="/logo.jpg" alt="Pd AnyFilm" width="56" height="56" class="brand-logo">
-                <div>
-                  <h2>Pd AnyFilm</h2>
-                  <p class="crimson">Made by PD Bhai ❤️❤️</p>
-                </div>
+              <div class="toggle-row">
+                <span data-i18n="appLanguage">App Language</span>
+                <button type="button" class="pill-btn" id="settingLangBtn">English</button>
               </div>
-              <p class="muted-copy"><strong>iPhone / iPad App Install:</strong> Safari mein Share icon tap karein → <strong>Add to Home Screen</strong> chunein. Ye full-screen iOS App ki tarah install ho jayega.</p>
-              <div class="hero-btns">
-                <a class="btn-red" href="https://t.me/krishna8602pd" target="_blank" rel="noopener noreferrer">Telegram @krishna8602pd</a>
-                <a class="pill-btn" href="https://github.com/thakur-pd/pd-anyfilm/releases/download/v1.0.0/Pd-AnyFilm-v1.0.0.apk" target="_blank" rel="noopener noreferrer">Android APK</a>
-                <a class="pill-btn" href="https://github.com/thakur-pd/pd-anyfilm-desktop/releases/download/v1.0.0/Pd-AnyFilm-Setup-1.0.0.exe" target="_blank" rel="noopener noreferrer">Windows .EXE</a>
-              </div>
-            </article>
-          </div>
-        </div>
-      </section>
+            </div>
 
-      <!-- SCREEN 6: FULL-PAGE DETAIL VIEW -->
-      <section class="screen" id="view-detail" data-screen="detail" hidden>
-        <div class="detail-hero">
-          <div class="detail-backdrop" id="detailBackdrop"></div>
-          <div class="detail-scrim"></div>
-          <button type="button" class="back-fab" id="detailBackBtn">← Back</button>
-          <div class="detail-hero-inner">
-            <img id="detailPoster" class="detail-poster" alt="Poster">
-            <div class="detail-copy">
-              <span class="badge-crimson" id="detailBadge">MOVIE</span>
-              <h1 id="detailTitle" class="detail-title">Title</h1>
-              <p id="detailMeta" class="detail-meta"></p>
-              <p id="detailGenres" class="muted-copy"></p>
-              <div class="hero-btns">
-                <button type="button" class="btn-red" id="detailPlayBtn">▶ Play Now</button>
-                <button type="button" class="btn-glass" id="detailSaveBtn">+ Watchlist</button>
+            <div class="glass-panel">
+              <h2 class="panel-title" data-i18n="iosInstallTitle">Install on iPhone &amp; Other Devices</h2>
+              <p class="muted-text">iPhone / iPad Safari: Tap <strong>Share</strong> → <strong>Add to Home Screen</strong> to use Pd AnyFilm as a standalone iOS App.</p>
+              <div class="download-links">
+                <a class="pill-btn" href="https://github.com/thakur-pd/pd-anyfilm/releases/download/v1.1.0/Pd-AnyFilm-v1.1.0.apk" target="_blank" rel="noopener noreferrer">📱 Android APK</a>
+                <a class="pill-btn" href="https://github.com/thakur-pd/pd-anyfilm/releases/download/v1.1.0/Pd-AnyFilm-TV-v1.1.0.apk" target="_blank" rel="noopener noreferrer">📺 Android TV APK</a>
+                <a class="pill-btn" href="https://github.com/thakur-pd/pd-anyfilm-desktop/releases/download/v1.0.0/Pd-AnyFilm-Setup-1.0.0.exe" target="_blank" rel="noopener noreferrer">💻 Windows .exe</a>
+                <a class="pill-btn" href="https://t.me/krishna8602pd" target="_blank" rel="noopener noreferrer">💬 @krishna8602pd</a>
               </div>
             </div>
           </div>
-        </div>
 
-        <div class="screen-pad">
-          <p id="detailOverview" class="detail-overview"></p>
-
-          <section id="detailEpisodesWrap" hidden>
-            <h2 class="rail-title" data-i18n="episodesTitle">Seasons &amp; Episodes</h2>
-            <div class="chip-scroller" id="detailSeasonPills"></div>
-            <div class="episode-grid" id="detailEpisodeGrid"></div>
+          <section class="rail-section" style="padding-left:0;padding-right:0;">
+            <div class="section-head" style="padding:0;">
+              <h2 class="rail-title" data-i18n="myWatchlist">My Watchlist</h2>
+              <button type="button" class="text-btn" id="clearWatchlistBtn">Clear</button>
+            </div>
+            <div class="poster-grid" id="watchlistGrid"></div>
           </section>
 
-          <section id="detailCastWrap" hidden>
-            <h2 class="rail-title" data-i18n="castTitle">Cast</h2>
-            <div class="cast-rail" id="detailCastRail"></div>
-          </section>
-
-          <section id="detailSimilarWrap" hidden>
-            <h2 class="rail-title" data-i18n="moreLikeThis">More Like This</h2>
-            <div class="poster-rail" id="detailSimilarRail"></div>
+          <section class="rail-section" style="padding-left:0;padding-right:0;">
+            <div class="section-head" style="padding:0;">
+              <h2 class="rail-title" data-i18n="watchHistory">Watch History</h2>
+              <button type="button" class="text-btn" id="clearHistoryBtn">Clear</button>
+            </div>
+            <div class="poster-grid" id="historyGrid"></div>
           </section>
         </div>
       </section>
 
-      <!-- SCREEN 7: FULL THEATER PLAYER VIEW (AMBIENT MODE + MULTI SERVER) -->
-      <section class="screen" id="view-player" data-screen="player" hidden>
-        <div class="player-screen-pad">
-          <div class="player-top-strip">
-            <div class="top-actions">
-              <button type="button" class="pill-btn" id="playerBackBtn">← Back</button>
-              <h2 id="playerTitle" class="player-heading">Now Playing</h2>
-            </div>
-            <div class="top-actions">
-              <button type="button" class="filter-chip is-active" id="playerAmbientBtn">✨ Ambient: ON</button>
-              <button type="button" class="btn-red" id="playerNextEpBtn" hidden>Next Ep ▶</button>
+      <!-- SCREEN 6: DETAIL PAGE (Matches DetailScreen.kt: Backdrop, Cast, More Like This, Seasons/Episodes, HD Play & Download Sheet) -->
+      <section class="screen" id="view-detail" data-screen="detail">
+        <div class="detail-backdrop-wrap">
+          <img id="detailBackdrop" alt="" class="detail-backdrop">
+          <div class="detail-backdrop-fade"></div>
+          <button type="button" class="back-btn floating-back" id="detailBackBtn">← <span data-i18n="back">Back</span></button>
+        </div>
+
+        <div class="detail-body">
+          <div class="detail-header-row">
+            <img id="detailPoster" alt="" class="detail-poster">
+            <div class="detail-info">
+              <div class="meta-pills" id="detailMetaPills"></div>
+              <h1 class="detail-title" id="detailTitle">Title</h1>
+              <p class="detail-tagline" id="detailTagline"></p>
             </div>
           </div>
 
-          <div class="ambient-frame is-ambient theater-box" id="playerAmbientFrame">
-            <div class="ambient-poster-blur" id="playerAmbientBlur" aria-hidden="true"></div>
-            <div class="ambient-halo" aria-hidden="true"></div>
-            <iframe id="playerIframe" class="video-surface" allowfullscreen referrerpolicy="no-referrer" allow="autoplay; fullscreen; encrypted-media; picture-in-picture"></iframe>
+          <div class="detail-primary-actions">
+            <button type="button" class="btn-red btn-lg btn-block" id="detailPlayBtn">▶ <span data-i18n="streamHd">Stream in High Definition</span></button>
+            <div class="detail-secondary-row">
+              <button type="button" class="btn-glass btn-lg" id="detailDownloadBtn" style="flex:1;">⬇ <span data-i18n="downloadBtn">Download (Quality &amp; Size)</span></button>
+              <button type="button" class="btn-glass btn-lg" id="detailWatchlistBtn">+ Watchlist</button>
+            </div>
           </div>
 
-          <div class="glass-card player-controls-card">
-            <span class="field-lbl" data-i18n="switchServer">Switch Streaming Server (No Wait):</span>
-            <div class="chip-scroller" id="playerServerBar"></div>
-            <div id="playerEpRow" hidden>
-              <span class="field-lbl">Episodes</span>
-              <div class="chip-scroller" id="playerEpPills"></div>
+          <p class="detail-overview" id="detailOverview"></p>
+
+          <div id="detailTvBox" hidden>
+            <div class="section-head" style="padding:0;">
+              <h2 class="rail-title" data-i18n="episodesTitle">Seasons &amp; Episodes</h2>
+              <button type="button" class="pill-btn" id="batchSeasonDlBtn" hidden>⬇ Batch Season</button>
             </div>
+            <div class="chip-scroller" id="detailSeasons"></div>
+            <div class="episode-list" id="detailEpisodes"></div>
+          </div>
+
+          <div id="detailCastWrap" hidden>
+            <h2 class="rail-title" style="padding:18px 0 8px;" data-i18n="topCast">Cast</h2>
+            <div class="cast-rail" id="detailCast"></div>
+          </div>
+
+          <div id="detailSimilarWrap" hidden>
+            <h2 class="rail-title" style="padding:18px 0 8px;" data-i18n="moreLikeThis">More Like This</h2>
+            <div class="poster-rail" id="detailSimilar"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 7: THEATER PLAYER (Direct Ad-Free MP4 with Real Video-Frame YouTube Ambient Mode + Fallback Embed Servers) -->
+      <section class="screen" id="view-player" data-screen="player">
+        <div class="player-screen-wrap">
+          <div class="player-topbar">
+            <button type="button" class="back-btn" id="playerBackBtn">← <span data-i18n="back">Back</span></button>
+            <div class="player-now-meta">
+              <strong id="playerTitle">Now Playing</strong>
+              <span id="playerSub" class="muted-text"></span>
+            </div>
+            <div class="player-top-controls">
+              <button type="button" class="pill-btn" id="ambientToggleBtn">✨ Ambient ON</button>
+              <button type="button" class="pill-btn" id="playerPrevEpBtn" hidden>Prev Ep</button>
+              <button type="button" class="pill-btn" id="playerNextEpBtn" hidden>Next Ep ⏭</button>
+            </div>
+          </div>
+
+          <div class="ambient-shell theater-shell">
+            <canvas id="ambientCanvas" class="ambient-canvas" width="64" height="36" aria-hidden="true"></canvas>
+            <div class="ambient-backdrop" id="playerAmbientFallback"></div>
+            <div class="video-frame-16x9" id="playerFrameHost">
+              <video id="directVideoEl" controls playsinline webkit-playsinline autoplay crossorigin="anonymous" hidden></video>
+              <iframe id="playerIframe" allowfullscreen referrerpolicy="no-referrer" allow="autoplay; fullscreen; picture-in-picture" hidden></iframe>
+              <div class="player-loading-overlay" id="playerLoadingOverlay" hidden>
+                <div class="splash-spinner"></div>
+                <p id="playerLoadingText">Resolving Ad-Free HD Stream...</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="player-bottom-controls">
+            <div class="quality-strip" id="playerQualityStrip" hidden></div>
+            <div class="server-strip" id="playerServerBar"></div>
           </div>
         </div>
       </section>
     </main>
 
-    <!-- Mobile & iOS Bottom Tab Bar (Safe Area Covered) -->
-    <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Mobile navigation">
-      <button type="button" class="mob-tab is-active" data-route="home">
-        <span class="mob-ico" aria-hidden="true">⌂</span>
+    <!-- Exact 5-Tab Bottom Navigation matching AppNavigation.kt -->
+    <nav class="mobile-bottom-nav" id="mobileNav" aria-label="Bottom navigation">
+      <button type="button" class="mnav-item is-active" data-route="home">
+        <span class="mnav-icon">🏠</span>
         <span data-i18n="navHome">Home</span>
       </button>
-      <button type="button" class="mob-tab" data-route="search">
-        <span class="mob-ico" aria-hidden="true">⌕</span>
+      <button type="button" class="mnav-item" data-route="search">
+        <span class="mnav-icon">🔍</span>
         <span data-i18n="navSearch">Search</span>
       </button>
-      <button type="button" class="mob-tab" data-route="ott">
-        <span class="mob-ico" aria-hidden="true">◈</span>
-        <span data-i18n="navOtt">OTT</span>
-      </button>
-      <button type="button" class="mob-tab" data-route="livetv">
-        <span class="mob-ico" aria-hidden="true">◉</span>
+      <button type="button" class="mnav-item" data-route="livetv">
+        <span class="mnav-icon">📺</span>
         <span data-i18n="navLive">Live TV</span>
       </button>
-      <button type="button" class="mob-tab" data-route="library">
-        <span class="mob-ico" aria-hidden="true">♡</span>
-        <span data-i18n="navLib">Library</span>
+      <button type="button" class="mnav-item" data-route="download">
+        <span class="mnav-icon">⬇️</span>
+        <span data-i18n="navDownload">Download</span>
+      </button>
+      <button type="button" class="mnav-item" data-route="settings">
+        <span class="mnav-icon">⚙️</span>
+        <span data-i18n="navSettings">Settings</span>
       </button>
     </nav>
   </div>
 
-  <script src="/js/app.js" type="module"></script>
+  <!-- Quality & Size Download Picker Modal -->
+  <div class="sheet-backdrop" id="downloadSheet" hidden>
+    <div class="glass-sheet" role="dialog" aria-modal="true" aria-labelledby="dlSheetTitle">
+      <div class="sheet-head">
+        <div>
+          <h2 id="dlSheetTitle" class="sheet-title">Select Quality &amp; Size</h2>
+          <p id="dlSheetSub" class="muted-text" style="margin:2px 0 0;"></p>
+        </div>
+        <button type="button" class="pill-btn" id="closeDlSheetBtn">✕</button>
+      </div>
+      <div class="dl-options-list" id="dlOptionsList"></div>
+    </div>
+  </div>
+
+  <div class="toast-pill" id="toastPill" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="/js/app.js"></script>
 </body>
 </html>
