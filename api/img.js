@@ -5,13 +5,16 @@ module.exports = async function handler(req, res) {
 
   try {
     const reqUrl = new URL(req.url || "/", "https://localhost");
-    const qPath = req.query && (req.query.path || req.query["...path"]);
-    const segs = Array.isArray(qPath) ? qPath : (typeof qPath === "string" && qPath ? [qPath] : null);
-    const cleanPath = segs
-      ? "/" + segs.join("/")
-      : (reqUrl.pathname.replace(/^\/api\/img/, "") || "/");
-
+    let rawPath = reqUrl.searchParams.get("__p");
+    if (!rawPath) {
+      const pAll = reqUrl.searchParams.getAll("p");
+      rawPath = pAll.length
+        ? "/" + pAll.join("/")
+        : (reqUrl.pathname.replace(/^\/api\/img/, "") || "/");
+    }
+    const cleanPath = rawPath.startsWith("/") ? rawPath : `/${rawPath}`;
     const target = `https://image.tmdb.org/t/p${cleanPath}`;
+
     const upstream = await fetch(target);
     const buf = Buffer.from(await upstream.arrayBuffer());
     res.setHeader("Content-Type", upstream.headers.get("content-type") || "image/jpeg");

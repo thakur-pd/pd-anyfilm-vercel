@@ -1,4 +1,9 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/api/tmdb/:p*", "destination": "/api/tmdb?__p=/:p*" },
+    { "source": "/api/img/:p*", "destination": "/api/img?__p=/:p*" }
+  ],
   "headers": [
     {
       "source": "/sw.js",
