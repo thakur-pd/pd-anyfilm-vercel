@@ -57,7 +57,7 @@ module.exports = async function handler(req, res) {
       return res.status(upstream.status).send(rewritten);
     }
 
-    const isMaskedHlsSeg = (targetUrl.pathname.includes("/hls_") || targetUrl.pathname.includes("/hls/")) &&
+    const isMaskedHlsSeg = targetUrl.pathname.toLowerCase().includes("hls") &&
       (/\.(jpg|jpeg|png|gif|webp)$/i.test(targetUrl.pathname));
 
     res.statusCode = upstream.status;
