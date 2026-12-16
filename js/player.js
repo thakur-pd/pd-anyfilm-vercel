@@ -1,15 +1,6 @@
-import { getConfig, movieboxPlay, posterSrc } from "./api.js";
+import { castlePlay, castleSearch, getConfig, posterSrc } from "./api.js";
 
-export const EMBED_SERVERS = [
-  { id: "vidlink", name: "VidLink HD", movie: (id) => `https://vidlink.pro/movie/${id}`, tv: (id, s, e) => `https://vidlink.pro/tv/${id}/${s}/${e}` },
-  { id: "vidsrc_cc", name: "VidSrc CC", movie: (id) => `https://vidsrc.cc/v2/embed/movie/${id}`, tv: (id, s, e) => `https://vidsrc.cc/v2/embed/tv/${id}/${s}/${e}` },
-  { id: "vidsrc_icu", name: "VidSrc ICU", movie: (id) => `https://vidsrc.icu/embed/movie/${id}`, tv: (id, s, e) => `https://vidsrc.icu/embed/tv/${id}/${s}/${e}` },
-  { id: "embedsu", name: "Embed.su", movie: (id) => `https://embed.su/embed/movie/${id}`, tv: (id, s, e) => `https://embed.su/embed/tv/${id}/${s}/${e}` },
-  { id: "autoembed", name: "AutoEmbed", movie: (id) => `https://player.autoembed.cc/embed/movie/${id}`, tv: (id, s, e) => `https://player.autoembed.cc/embed/tv/${id}/${s}/${e}` },
-  { id: "smashystream", name: "SmashyStream", movie: (id) => `https://player.smashy.stream/movie/${id}`, tv: (id, s, e) => `https://player.smashy.stream/tv/${id}?s=${s}&e=${e}` },
-  { id: "moviesapi", name: "MoviesAPI", movie: (id) => `https://moviesapi.club/movie/${id}`, tv: (id, s, e) => `https://moviesapi.club/tv/${id}-${s}-${e}` }
-];
-
+let mainHls = null;
 let liveHls = null;
 let theaterState = null;
 let ambientRaf = 0;
@@ -71,12 +62,13 @@ function renderTheaterControls() {
     theaterState.streams.forEach((st, idx) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = `server-pill${theaterState.mode === "direct" && theaterState.streamIdx === idx ? " is-active" : ""}`;
-      b.textContent = `${st.quality}${st.sizeLabel ? ` · ${st.sizeLabel}` : ""}`;
+      b.className = `server-pill${theaterState.streamIdx === idx ? " is-active" : ""}`;
+      b.textContent = st.quality;
       b.onclick = () => {
-        theaterState.mode = "direct";
+        const videoEl = document.getElementById("directVideoEl");
+        const resumeAt = videoEl?.currentTime || 0;
         theaterState.streamIdx = idx;
-        activateCurrentPlayback();
+        playCurrentStream(resumeAt);
       };
       qStrip.appendChild(b);
     });
@@ -86,97 +78,112 @@ function renderTheaterControls() {
   }
 
   sBar.innerHTML = "";
-  if (theaterState.streams.length) {
-    const mbBtn = document.createElement("button");
-    mbBtn.type = "button";
-    mbBtn.className = `server-pill${theaterState.mode === "direct" ? " is-active" : ""}`;
-    mbBtn.textContent = "MovieBox Direct MP4 (Ad-Free)";
-    mbBtn.onclick = () => {
-      theaterState.mode = "direct";
-      activateCurrentPlayback();
-    };
-    sBar.appendChild(mbBtn);
-  }
-
-  if (theaterState.tmdbNumericId) {
-    EMBED_SERVERS.forEach((srv) => {
+  if (theaterState.languages.length) {
+    theaterState.languages.forEach((langObj) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = `server-pill${theaterState.mode === "embed" && theaterState.embedId === srv.id ? " is-active" : ""}`;
-      b.textContent = srv.name;
-      b.onclick = () => {
-        theaterState.mode = "embed";
-        theaterState.embedId = srv.id;
-        activateCurrentPlayback();
-      };
+      b.className = `server-pill${String(theaterState.activeLangId) === String(langObj.id) ? " is-active" : ""}`;
+      b.textContent = `Audio: ${langObj.name}`;
+      b.onclick = () => switchAudioLanguage(langObj.id);
       sBar.appendChild(b);
     });
   }
 }
 
-function activateCurrentPlayback() {
+async function switchAudioLanguage(langId) {
   if (!theaterState) return;
   const videoEl = document.getElementById("directVideoEl");
-  const iframe = document.getElementById("playerIframe");
-  const canvas = document.getElementById("ambientCanvas");
-  const loadOverlay = document.getElementById("playerLoadingOverlay");
-  loadOverlay.hidden = true;
+  const resumeAt = videoEl?.currentTime || 0;
+  const overlay = document.getElementById("playerLoadingOverlay");
+  overlay.hidden = false;
+  document.getElementById("playerLoadingText").textContent = "Switching Audio Track...";
 
+  theaterState.activeLangId = langId;
+  const res = await castlePlay({
+    id: theaterState.castleId,
+    title: theaterState.cleanTitle,
+    type: theaterState.type,
+    se: theaterState.season,
+    ep: theaterState.episode,
+    lang: langId
+  }).catch(() => null);
+
+  if (res?.streams?.length) {
+    theaterState.streams = res.streams;
+    theaterState.subtitles = res.subtitles || theaterState.subtitles;
+    if (theaterState.streamIdx >= theaterState.streams.length) theaterState.streamIdx = 0;
+  }
+  playCurrentStream(resumeAt);
+}
+
+function playCurrentStream(resumeAt = 0) {
+  if (!theaterState || !theaterState.streams.length) return;
+  const videoEl = document.getElementById("directVideoEl");
+  const canvas = document.getElementById("ambientCanvas");
+  const overlay = document.getElementById("playerLoadingOverlay");
+  overlay.hidden = true;
   renderTheaterControls();
 
-  if (theaterState.mode === "direct" && theaterState.streams[theaterState.streamIdx]) {
-    const st = theaterState.streams[theaterState.streamIdx];
-    iframe.hidden = true;
-    iframe.src = "about:blank";
-    videoEl.hidden = false;
-    videoEl.innerHTML = "";
-    theaterState.captions.forEach((cap, i) => {
-      const track = document.createElement("track");
-      track.kind = "subtitles";
-      track.label = cap.lang;
-      track.src = cap.url;
-      if (i === 0) track.default = true;
-      videoEl.appendChild(track);
-    });
-    videoEl.src = st.proxiedUrl || st.url;
-    videoEl.play().catch(() => {});
-    startAmbientSampling(videoEl, canvas);
-  } else if (theaterState.tmdbNumericId) {
-    stopAmbientCanvas();
-    videoEl.pause();
-    videoEl.removeAttribute("src");
-    videoEl.hidden = true;
-    const srv = EMBED_SERVERS.find((s) => s.id === theaterState.embedId) || EMBED_SERVERS[0];
-    iframe.hidden = false;
-    iframe.src = theaterState.type === "tv"
-      ? srv.tv(theaterState.tmdbNumericId, theaterState.season, theaterState.episode)
-      : srv.movie(theaterState.tmdbNumericId);
+  const st = theaterState.streams[theaterState.streamIdx] || theaterState.streams[0];
+  const srcUrl = st.proxiedUrl || st.url;
+
+  if (mainHls) {
+    mainHls.destroy();
+    mainHls = null;
   }
+
+  videoEl.hidden = false;
+  videoEl.innerHTML = "";
+  (theaterState.subtitles || []).forEach((sub, i) => {
+    const tr = document.createElement("track");
+    tr.kind = "subtitles";
+    tr.label = sub.lang;
+    tr.src = sub.url;
+    if (i === 0) tr.default = true;
+    videoEl.appendChild(tr);
+  });
+
+  if (window.Hls && window.Hls.isSupported()) {
+    mainHls = new window.Hls({ enableWorker: true, maxBufferLength: 30 });
+    mainHls.loadSource(srcUrl);
+    mainHls.attachMedia(videoEl);
+    mainHls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+      if (resumeAt > 2) videoEl.currentTime = resumeAt;
+      videoEl.play().catch(() => {});
+    });
+  } else {
+    videoEl.src = srcUrl;
+    videoEl.onloadedmetadata = () => {
+      if (resumeAt > 2) videoEl.currentTime = resumeAt;
+      videoEl.play().catch(() => {});
+    };
+  }
+
+  startAmbientSampling(videoEl, canvas);
   applyAmbientVisuals();
 }
 
-export async function openTheater({ item, season = 1, episode = 1, onEpChange }) {
+export async function openTheater({ item, season = 1, episode = 1, onEpChange, onPickAlternate }) {
   const cfg = getConfig();
-  const isMbOnly = String(item.id || "").startsWith("mb_");
-  const tmdbNumericId = isMbOnly ? "" : String(item.id || "");
-  const mbId = item.mbId || (isMbOnly ? String(item.id).replace(/^mb_/, "") : "");
+  const cleanTitle = String(item.title || "").replace(/\[.*?\]/g, "").trim();
+  const castleId = item.castleId || (String(item.id || "").startsWith("castle_") ? String(item.id).replace(/^castle_/, "") : "");
 
   theaterState = {
     item,
+    cleanTitle,
     type: item.type || "movie",
-    tmdbNumericId,
-    mbId,
+    castleId,
     season,
     episode,
     streams: [],
-    captions: [],
-    mode: cfg.serverId === "moviebox" || isMbOnly ? "direct" : "embed",
-    embedId: cfg.serverId === "moviebox" ? "vidlink" : cfg.serverId,
+    languages: [],
+    subtitles: [],
+    activeLangId: "",
     streamIdx: 0
   };
 
   document.getElementById("playerTitle").textContent = item.title || "Now Playing";
-  document.getElementById("playerSub").textContent = item.type === "tv" ? `Season ${season} • Episode ${episode}` : (item.year || "Movie HD");
+  document.getElementById("playerSub").textContent = item.type === "tv" ? `Season ${season} • Episode ${episode}` : (item.year || "Direct HD Stream");
 
   const glow = document.getElementById("playerAmbientFallback");
   glow.style.backgroundImage = `url(${posterSrc(item.backdrop_path || item.poster_path, false)})`;
@@ -194,51 +201,81 @@ export async function openTheater({ item, season = 1, episode = 1, onEpChange })
     nextBtn.hidden = true;
   }
 
-  const videoEl = document.getElementById("directVideoEl");
-  const iframe = document.getElementById("playerIframe");
-  const overlay = document.getElementById("playerLoadingOverlay");
-
-  if (theaterState.mode === "embed" && theaterState.tmdbNumericId) {
-    activateCurrentPlayback();
-    return;
+  if (mainHls) {
+    mainHls.destroy();
+    mainHls = null;
   }
 
+  const videoEl = document.getElementById("directVideoEl");
+  const overlay = document.getElementById("playerLoadingOverlay");
+  const qStrip = document.getElementById("playerQualityStrip");
+  const sBar = document.getElementById("playerServerBar");
+  qStrip.hidden = true;
+  sBar.innerHTML = "";
   videoEl.hidden = true;
-  iframe.hidden = true;
   overlay.hidden = false;
-  document.getElementById("playerLoadingText").textContent = "Resolving MovieBox Ad-Free HD Stream...";
+  document.getElementById("playerLoadingText").textContent = "Loading Direct Ad-Free HD Stream...";
 
   try {
-    const cleanTitle = String(item.title || "").replace(/\[.*?\]/g, "").trim();
-    const res = await movieboxPlay({ mbId, title: cleanTitle, type: item.type || "movie", se: season, ep: episode });
-    theaterState.streams = (res.streams || []).sort((a, b) => (parseInt(b.quality, 10) || 0) - (parseInt(a.quality, 10) || 0));
-    theaterState.captions = res.captions || [];
+    let res = await castlePlay({ id: castleId, title: cleanTitle, type: theaterState.type, se: season, ep: episode });
+    theaterState.castleId = res.castleId || castleId;
+    theaterState.languages = res.languages || [];
+    theaterState.subtitles = res.subtitles || [];
+    theaterState.streams = res.streams || [];
+
+    // Prefer user's preferred audio language (e.g. Hindi) if available
+    const prefLang = theaterState.languages.find((l) => l.name.toLowerCase().includes((cfg.audioPref || "hindi").toLowerCase()));
+    if (prefLang && theaterState.languages.length > 1) {
+      theaterState.activeLangId = prefLang.id;
+      const langRes = await castlePlay({
+        id: theaterState.castleId,
+        title: cleanTitle,
+        type: theaterState.type,
+        se: season,
+        ep: episode,
+        lang: prefLang.id
+      }).catch(() => null);
+      if (langRes?.streams?.length) {
+        theaterState.streams = langRes.streams;
+        theaterState.subtitles = langRes.subtitles || theaterState.subtitles;
+      }
+    } else if (theaterState.languages.length) {
+      theaterState.activeLangId = theaterState.languages[0].id;
+    }
   } catch (_) {}
 
-  if (!theaterState.streams.length && theaterState.tmdbNumericId) {
-    theaterState.mode = "embed";
-  } else if (theaterState.streams.length) {
-    theaterState.mode = "direct";
-  }
-
-  if (!theaterState.streams.length && !theaterState.tmdbNumericId) {
+  if (!theaterState.streams.length) {
     overlay.hidden = false;
-    document.getElementById("playerLoadingText").textContent = "No playable stream found — please try another title.";
+    document.getElementById("playerLoadingText").textContent = "Direct stream unavailable for this exact release — check matching playable titles below:";
+    const matches = await castleSearch(cleanTitle.split(":")[0]).catch(() => []);
+    if (matches.length && onPickAlternate) {
+      sBar.innerHTML = "";
+      matches.slice(0, 6).forEach((m) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "server-pill";
+        b.textContent = `▶ ${m.title}${m.year ? ` (${m.year})` : ""}`;
+        b.onclick = () => onPickAlternate(m);
+        sBar.appendChild(b);
+      });
+    }
     return;
   }
 
-  activateCurrentPlayback();
+  playCurrentStream(0);
 }
 
 export function stopTheater() {
   stopAmbientCanvas();
+  if (mainHls) {
+    mainHls.destroy();
+    mainHls = null;
+  }
   const videoEl = document.getElementById("directVideoEl");
-  const iframe = document.getElementById("playerIframe");
   if (videoEl) {
     videoEl.pause();
     videoEl.removeAttribute("src");
   }
-  if (iframe) iframe.src = "about:blank";
 }
 
 export function playLiveChannel(ch) {

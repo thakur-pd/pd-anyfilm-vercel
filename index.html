@@ -145,7 +145,7 @@
           <div class="chip-scroller" id="genreChipRow"></div>
 
           <div id="mbSearchSection" hidden>
-            <h2 class="rail-title" style="padding:12px 0 8px;">MovieBox Direct (Ad-Free MP4 + Hindi Dubbed)</h2>
+            <h2 class="rail-title" style="padding:12px 0 8px;">Direct HD Catalog (Hindi / Dual Audio)</h2>
             <div class="poster-grid" id="mbSearchGrid"></div>
           </div>
 
@@ -226,16 +226,13 @@
           <div class="settings-grid">
             <div class="glass-panel">
               <h2 class="panel-title" data-i18n="playbackPreferences">Playback &amp; Experience</h2>
-              <label class="field-label">Streaming Priority</label>
+              <label class="field-label">Preferred Audio Track (Direct Player)</label>
               <select id="defaultServerSelect" class="glass-input">
-                <option value="vidlink">VidLink HD (Instant Web Stream)</option>
-                <option value="vidsrc_cc">VidSrc CC</option>
-                <option value="vidsrc_icu">VidSrc ICU</option>
-                <option value="embedsu">Embed.su</option>
-                <option value="autoembed">AutoEmbed</option>
-                <option value="smashystream">SmashyStream</option>
-                <option value="moviesapi">MoviesAPI</option>
-                <option value="moviebox">MovieBox Direct MP4</option>
+                <option value="Hindi">Hindi (Default Dual-Audio)</option>
+                <option value="English">English</option>
+                <option value="Tamil">Tamil</option>
+                <option value="Telugu">Telugu</option>
+                <option value="Original">Original Audio</option>
               </select>
 
               <div class="toggle-row">
@@ -348,10 +345,9 @@
             <div class="ambient-backdrop" id="playerAmbientFallback"></div>
             <div class="video-frame-16x9" id="playerFrameHost">
               <video id="directVideoEl" controls playsinline webkit-playsinline autoplay crossorigin="anonymous" hidden></video>
-              <iframe id="playerIframe" allowfullscreen referrerpolicy="no-referrer" allow="autoplay; fullscreen; picture-in-picture" hidden></iframe>
               <div class="player-loading-overlay" id="playerLoadingOverlay" hidden>
                 <div class="splash-spinner"></div>
-                <p id="playerLoadingText">Resolving Ad-Free HD Stream...</p>
+                <p id="playerLoadingText">Loading Direct Ad-Free HD Stream...</p>
               </div>
             </div>
           </div>

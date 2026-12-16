@@ -35,7 +35,7 @@ export const GENRES = [
 export function getConfig() {
   return {
     lang: localStorage.getItem("pdaf_lang") || "en",
-    serverId: localStorage.getItem("pdaf_server") || "vidlink",
+    audioPref: localStorage.getItem("pdaf_audio_pref") || "Hindi",
     ambient: localStorage.getItem("pdaf_ambient") !== "0"
   };
 }
@@ -67,44 +67,41 @@ export async function tmdb(path, params = {}) {
   return await directRes.json();
 }
 
-export async function movieboxSearch(q) {
-  const r = await fetch(`/api/moviebox?action=search&q=${encodeURIComponent(q)}`);
+export async function castleSearch(q) {
+  const r = await fetch(`/api/castle?action=search&q=${encodeURIComponent(q)}`);
   if (!r.ok) return [];
   const data = await r.json();
-  return (data.items || []).map((it) => ({
-    id: `mb_${it.subjectId}`,
-    mbId: it.subjectId,
-    type: it.isTvShow ? "tv" : "movie",
-    title: it.title,
-    overview: it.description || "",
-    poster_path: it.poster || "",
-    backdrop_path: it.poster || "",
-    vote_average: Number(it.rating || 0),
-    year: it.year || "",
-    isMovieBox: true
-  }));
+  return data.items || [];
 }
 
-export async function movieboxPlay({ mbId = "", title = "", type = "movie", se = 0, ep = 0 }) {
+export async function castleDetail(id) {
+  const r = await fetch(`/api/castle?action=detail&id=${encodeURIComponent(id)}`);
+  if (!r.ok) return null;
+  const json = await r.json();
+  return json.data || null;
+}
+
+export async function castlePlay({ id = "", title = "", type = "movie", se = 1, ep = 1, lang = "" }) {
   const qs = new URLSearchParams({
     action: "play",
-    id: mbId,
+    id,
     title,
     type,
     se: String(se),
-    ep: String(ep)
+    ep: String(ep),
+    lang
   });
-  const r = await fetch(`/api/moviebox?${qs.toString()}`);
-  if (!r.ok) return { streams: [], captions: [], subjectId: "" };
+  const r = await fetch(`/api/castle?${qs.toString()}`);
+  if (!r.ok) return { streams: [], languages: [], subtitles: [], castleId: "" };
   return await r.json();
 }
 
 export function normalizeItem(raw, fallbackType = "movie") {
-  if (raw.isMovieBox) return raw;
+  if (raw.isCastle) return raw;
   const type = raw.media_type || (raw.first_air_date ? "tv" : fallbackType);
   return {
     id: String(raw.id),
-    mbId: "",
+    castleId: "",
     type,
     title: raw.title || raw.name || raw.original_title || raw.original_name || "Untitled",
     overview: raw.overview || "",
@@ -112,7 +109,7 @@ export function normalizeItem(raw, fallbackType = "movie") {
     backdrop_path: raw.backdrop_path || "",
     vote_average: Number(raw.vote_average || 0),
     year: (raw.release_date || raw.first_air_date || "").slice(0, 4),
-    isMovieBox: false
+    isCastle: false
   };
 }
 

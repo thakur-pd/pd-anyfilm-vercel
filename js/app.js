@@ -2,10 +2,11 @@ import {
   GENRES,
   HOME_CATEGORIES,
   OTT_PLATFORMS,
+  castleDetail,
+  castlePlay,
+  castleSearch,
   fetchM3u,
   getConfig,
-  movieboxPlay,
-  movieboxSearch,
   normalizeItem,
   posterSrc,
   tmdb
@@ -112,7 +113,7 @@ function makeCard(item) {
     <div class="media-thumb">
       <img src="${posterSrc(item.poster_path)}" alt="${item.title.replace(/"/g, "&quot;")}" loading="lazy">
       ${item.vote_average ? `<span class="rating-pill">★ ${item.vote_average.toFixed(1)}</span>` : ""}
-      ${item.isMovieBox ? `<span class="mb-badge">HD MP4</span>` : ""}
+      ${item.isCastle ? `<span class="mb-badge">DIRECT HD</span>` : ""}
     </div>
     <p class="media-name">${item.title}</p>
     <p class="media-sub">${item.year || (item.type === "tv" ? "Series" : "Movie")}</p>`;
@@ -362,11 +363,40 @@ async function openDetail(item, autoplay = false) {
     return;
   }
 
-  if (String(item.id).startsWith("mb_")) {
-    document.getElementById("detailMetaPills").innerHTML = `
-      <span class="meta-pill">${item.type === "tv" ? "Series" : "Movie"}</span>
-      ${item.year ? `<span class="meta-pill">${item.year}</span>` : ""}
-      <span class="meta-pill meta-pill-gold">MovieBox Direct MP4</span>`;
+  if (String(item.id).startsWith("castle_")) {
+    try {
+      const det = await castleDetail(item.id);
+      if (det) {
+        document.getElementById("detailTitle").textContent = det.title || det.name || item.title;
+        document.getElementById("detailOverview").textContent = det.briefIntroduction || det.description || item.overview || "";
+        document.getElementById("detailTagline").textContent = (det.languages || []).join(" • ");
+        document.getElementById("detailMetaPills").innerHTML = `
+          ${det.score ? `<span class="meta-pill meta-pill-gold">★ ${Number(det.score).toFixed(1)}</span>` : ""}
+          <span class="meta-pill">${item.type === "tv" ? "Web Series" : "Movie"}</span>
+          <span class="meta-pill meta-pill-gold">Direct HD Stream</span>`;
+        const seasons = det.seasons || [];
+        if (item.type === "tv" && (seasons.length || (det.episodes || []).length)) {
+          document.getElementById("detailTvBox").hidden = false;
+          const sWrap = document.getElementById("detailSeasons");
+          sWrap.innerHTML = "";
+          const seasonList = seasons.length ? seasons : [{ number: 1, movieId: item.castleId || item.id.replace(/^castle_/, "") }];
+          seasonList.forEach((s, idx) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = `chip${idx === 0 ? " is-active" : ""}`;
+            b.textContent = `Season ${s.number || idx + 1}`;
+            b.onclick = async () => {
+              sWrap.querySelectorAll(".chip").forEach((x) => x.classList.remove("is-active"));
+              b.classList.add("is-active");
+              const sDet = s.movieId && String(s.movieId) !== String(det.id) ? await castleDetail(s.movieId) : det;
+              renderCastleEpisodes(item, s.number || idx + 1, sDet?.episodes || det.episodes || []);
+            };
+            sWrap.appendChild(b);
+          });
+          renderCastleEpisodes(item, seasonList[0].number || 1, det.episodes || []);
+        }
+      }
+    } catch (_) {}
     return;
   }
 
@@ -470,59 +500,60 @@ async function openDownloadPicker(item, se = 1, ep = 1) {
   const sheet = document.getElementById("downloadSheet");
   const list = document.getElementById("dlOptionsList");
   document.getElementById("dlSheetTitle").textContent = item.title;
-  document.getElementById("dlSheetSub").textContent = item.type === "tv" ? `Season ${se} Episode ${ep} — Fetching MovieBox links...` : "Fetching MovieBox MP4 Qualities & File Sizes...";
+  document.getElementById("dlSheetSub").textContent = item.type === "tv" ? `Season ${se} Episode ${ep} — Fetching Direct Streams...` : "Fetching Direct HD Qualities...";
   list.innerHTML = `<div class="splash-spinner" style="margin:18px auto;"></div>`;
   sheet.hidden = false;
 
   try {
     const cleanTitle = String(item.title || "").replace(/\[.*?\]/g, "").trim();
-    const mbId = item.mbId || (String(item.id).startsWith("mb_") ? String(item.id).replace(/^mb_/, "") : "");
-    const data = await movieboxPlay({ mbId, title: cleanTitle, type: item.type || "movie", se, ep });
-    const streams = (data.streams || []).sort((a, b) => (parseInt(b.quality, 10) || 0) - (parseInt(a.quality, 10) || 0));
+    const castleId = item.castleId || (String(item.id).startsWith("castle_") ? String(item.id).replace(/^castle_/, "") : "");
+    const data = await castlePlay({ id: castleId, title: cleanTitle, type: item.type || "movie", se, ep });
+    const streams = data.streams || [];
 
     if (!streams.length) {
-      document.getElementById("dlSheetSub").textContent = "Direct MP4 downloads require the native Android / TV app";
+      document.getElementById("dlSheetSub").textContent = "Direct stream not available for this exact release yet";
       list.innerHTML = `
         <div class="glass-panel">
-          <p class="muted-text" style="margin-top:0;">Web browsers &amp; cloud servers cannot pull direct MovieBox MP4 files directly. You can stream right here in HD or install the native Android / TV app for 1-tap offline MP4 downloads:</p>
+          <p class="muted-text" style="margin-top:0;">This exact title is not yet available on the direct stream CDN. Install the native Android / TV app for full multi-provider MovieBox + PikaShow offline downloads:</p>
           <div class="download-links">
-            <button type="button" class="btn-red" id="dlFallbackWatchBtn">▶ Stream Now in HD</button>
-            <a class="pill-btn" href="https://github.com/thakur-pd/pd-anyfilm/releases/download/v1.1.0/Pd-AnyFilm-v1.1.0.apk" target="_blank" rel="noopener noreferrer">📱 Android APK</a>
+            <a class="btn-red" style="text-decoration:none;" href="https://github.com/thakur-pd/pd-anyfilm/releases/download/v1.1.0/Pd-AnyFilm-v1.1.0.apk" target="_blank" rel="noopener noreferrer">📱 Android APK</a>
             <a class="pill-btn" href="https://github.com/thakur-pd/pd-anyfilm/releases/download/v1.1.0/Pd-AnyFilm-TV-v1.1.0.apk" target="_blank" rel="noopener noreferrer">📺 Android TV APK</a>
           </div>
         </div>`;
-      document.getElementById("dlFallbackWatchBtn").onclick = () => {
-        sheet.hidden = true;
-        startPlay(item, se, ep);
-      };
       return;
     }
 
-    document.getElementById("dlSheetSub").textContent = "Select Quality & File Size (Direct Ad-Free MP4)";
+    document.getElementById("dlSheetSub").textContent = `Select Quality (${(data.languages || []).map((l) => l.name).join(", ") || "HD Audio"})`;
     list.innerHTML = "";
     streams.forEach((st) => {
-      const fileLabel = `${cleanTitle}${item.type === "tv" ? `_S${se}E${ep}` : ""}_${st.quality}.mp4`;
-      const dlHref = `/api/proxy?url=${encodeURIComponent(st.url)}&dl=${encodeURIComponent(fileLabel)}`;
+      const m3uName = `${cleanTitle}${item.type === "tv" ? `_S${se}E${ep}` : ""}_${st.quality}.m3u8`;
+      const dlHref = `${st.proxiedUrl}${st.proxiedUrl.includes("?") ? "&" : "?"}dl=${encodeURIComponent(m3uName)}`;
       const row = document.createElement("div");
       row.className = "dl-option-row";
       row.innerHTML = `
         <div class="dl-option-info">
-          <strong>${st.quality} • ${st.format}</strong>
-          <span>Size: ${st.sizeLabel || "HD Stream"} • MovieBox Direct</span>
+          <strong>${st.quality} • Direct HLS Stream</strong>
+          <span>Ad-Free CDN • Works in VLC / Native Player</span>
         </div>
-        <a class="btn-red" style="padding:8px 16px;text-decoration:none;" href="${dlHref}">⬇ Download</a>`;
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn-red dl-watch-now" style="padding:8px 14px;">▶ Play</button>
+          <a class="pill-btn" style="padding:8px 12px;" href="${dlHref}">⬇ .m3u8</a>
+        </div>`;
+      row.querySelector(".dl-watch-now").onclick = () => {
+        sheet.hidden = true;
+        startPlay(item, se, ep);
+      };
       row.querySelector("a").onclick = () => {
         saveToDownloadHistory({
           id: `${item.id}_${se}_${ep}_${st.quality}`,
           title: item.type === "tv" ? `${item.title} (S${se}E${ep})` : item.title,
           poster: posterSrc(item.poster_path),
           quality: st.quality,
-          sizeLabel: st.sizeLabel || "MP4",
+          sizeLabel: "Direct HD HLS",
           dlHref,
           rawItem: item
         });
-        showToast(`Starting ${st.quality} download...`);
-        sheet.hidden = true;
+        showToast(`Saved ${st.quality} stream link`);
       };
       list.appendChild(row);
     });
@@ -535,35 +566,39 @@ async function batchDownloadSeason(item, seasonNum, episodes) {
   const sheet = document.getElementById("downloadSheet");
   const list = document.getElementById("dlOptionsList");
   document.getElementById("dlSheetTitle").textContent = `${item.title} — Season ${seasonNum}`;
-  document.getElementById("dlSheetSub").textContent = `Fetching direct links for ${episodes.length} episodes...`;
+  document.getElementById("dlSheetSub").textContent = `Fetching direct HD links for ${episodes.length} episodes...`;
   list.innerHTML = `<div class="splash-spinner" style="margin:18px auto;"></div>`;
   sheet.hidden = false;
 
   const cleanTitle = String(item.title || "").replace(/\[.*?\]/g, "").trim();
-  const mbId = item.mbId || "";
-  const firstRes = await movieboxPlay({ mbId, title: cleanTitle, type: "tv", se: seasonNum, ep: 1 }).catch(() => ({ subjectId: "" }));
-  const resolvedId = firstRes.subjectId || mbId;
+  const castleId = item.castleId || "";
+  const firstRes = await castlePlay({ id: castleId, title: cleanTitle, type: "tv", se: seasonNum, ep: 1 }).catch(() => ({ castleId: "" }));
+  const resolvedId = firstRes.castleId || castleId;
 
   list.innerHTML = "";
-  for (const ep of episodes.slice(0, 15)) {
-    const res = await movieboxPlay({ mbId: resolvedId, title: cleanTitle, type: "tv", se: seasonNum, ep: ep.episode_number }).catch(() => ({ streams: [] }));
-    const best = (res.streams || []).sort((a, b) => (parseInt(b.quality, 10) || 0) - (parseInt(a.quality, 10) || 0))[0];
+  for (const ep of episodes.slice(0, 12)) {
+    const epNum = ep.episode_number || ep.number || 1;
+    const res = await castlePlay({ id: resolvedId, title: cleanTitle, type: "tv", se: seasonNum, ep: epNum }).catch(() => ({ streams: [] }));
+    const best = (res.streams || [])[0];
     if (!best) continue;
-    const dlHref = `/api/proxy?url=${encodeURIComponent(best.url)}&dl=${encodeURIComponent(`${cleanTitle}_S${seasonNum}E${ep.episode_number}_${best.quality}.mp4`)}`;
     const row = document.createElement("div");
     row.className = "dl-option-row";
     row.innerHTML = `
       <div class="dl-option-info">
-        <strong>E${ep.episode_number}: ${ep.name || "Episode"}</strong>
-        <span>${best.quality} • ${best.sizeLabel || "MP4"}</span>
+        <strong>E${epNum}: ${ep.name || ep.title || `Episode ${epNum}`}</strong>
+        <span>${best.quality} • Direct HD</span>
       </div>
-      <a class="pill-btn" href="${dlHref}">⬇ Download</a>`;
+      <button type="button" class="btn-red" style="padding:7px 14px;">▶ Play</button>`;
+    row.querySelector("button").onclick = () => {
+      sheet.hidden = true;
+      startPlay(item, seasonNum, epNum);
+    };
     list.appendChild(row);
   }
   if (!list.children.length) {
-    list.innerHTML = `<p class="muted-text">No batch MP4 files found for this season yet.</p>`;
+    list.innerHTML = `<p class="muted-text">No season streams found on CDN yet.</p>`;
   } else {
-    document.getElementById("dlSheetSub").textContent = "Tap any episode below to start download immediately:";
+    document.getElementById("dlSheetSub").textContent = "Tap any episode to play directly in HD:";
   }
 }
 
@@ -608,7 +643,33 @@ function startPlay(item, season = 1, episode = 1) {
     item,
     season,
     episode,
-    onEpChange: (s, e) => startPlay(item, s, e)
+    onEpChange: (s, e) => startPlay(item, s, e),
+    onPickAlternate: (alt) => openDetail(alt, true)
+  });
+}
+
+function renderCastleEpisodes(item, seasonNum, episodes) {
+  currentDetail.season = seasonNum;
+  const epWrap = document.getElementById("detailEpisodes");
+  epWrap.innerHTML = "";
+  document.getElementById("batchSeasonDlBtn").hidden = episodes.length === 0;
+  document.getElementById("batchSeasonDlBtn").onclick = () => batchDownloadSeason(item, seasonNum, episodes);
+  episodes.forEach((ep, i) => {
+    const epNum = ep.number || ep.episode_number || (i + 1);
+    const row = document.createElement("div");
+    row.className = "episode-card";
+    row.innerHTML = `
+      <img src="${posterSrc(item.backdrop_path || item.poster_path)}" alt="" loading="lazy">
+      <div style="flex:1;min-width:0;">
+        <strong>E${epNum}: ${ep.title || ep.name || `Episode ${epNum}`}</strong>
+        <span>Direct HD Stream</span>
+      </div>
+      <button type="button" class="pill-btn ep-dl-btn" aria-label="Download episode">⬇</button>`;
+    row.onclick = (e) => {
+      if (e.target.closest(".ep-dl-btn")) openDownloadPicker(item, seasonNum, epNum);
+      else startPlay(item, seasonNum, epNum);
+    };
+    epWrap.appendChild(row);
   });
 }
 
@@ -627,17 +688,17 @@ async function runSearch(queryText) {
     return;
   }
 
-  grid.innerHTML = `<p class="muted-text">Searching MovieBox Direct &amp; TMDB...</p>`;
+  grid.innerHTML = `<p class="muted-text">Searching Direct HD Catalog &amp; TMDB...</p>`;
   const endpoint = searchType === "movie" ? "/search/movie" : (searchType === "tv" ? "/search/tv" : "/search/multi");
-  const [mbItems, tmdbRes] = await Promise.all([
-    movieboxSearch(q).catch(() => []),
+  const [castleItems, tmdbRes] = await Promise.all([
+    castleSearch(q).catch(() => []),
     tmdb(endpoint, { query: q }).catch(() => ({ results: [] }))
   ]);
 
-  const filteredMb = mbItems.filter((x) => searchType === "all" || x.type === searchType);
-  if (filteredMb.length) {
+  const filteredCastle = castleItems.filter((x) => searchType === "all" || x.type === searchType);
+  if (filteredCastle.length) {
     mbSec.hidden = false;
-    fillContainer("mbSearchGrid", filteredMb);
+    fillContainer("mbSearchGrid", filteredCastle);
   } else {
     mbSec.hidden = true;
     mbGrid.innerHTML = "";
@@ -721,10 +782,10 @@ function init() {
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
   const cfg = getConfig();
-  document.getElementById("defaultServerSelect").value = cfg.serverId;
+  document.getElementById("defaultServerSelect").value = cfg.audioPref;
   document.getElementById("defaultServerSelect").onchange = (e) => {
-    localStorage.setItem("pdaf_server", e.target.value);
-    showToast("Streaming preference saved");
+    localStorage.setItem("pdaf_audio_pref", e.target.value);
+    showToast(`Preferred audio: ${e.target.value}`);
   };
 
   document.querySelectorAll("[data-route]").forEach((btn) => {

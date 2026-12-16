@@ -17,7 +17,9 @@ module.exports = async function handler(req, res) {
     const reqHeaders = {
       "user-agent": targetUrl.hostname.includes("aoneroom") || targetUrl.hostname.includes("moviebox")
         ? "MovieBox/4.0.02 (Android 14; Pixel 6)"
-        : "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
+        : (targetUrl.hostname.includes("hscow") || targetUrl.hostname.includes("hwnou")
+          ? "okhttp/4.9.0"
+          : "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15"),
       referer: `${targetUrl.origin}/`
     };
     if (req.headers.range) {
@@ -30,18 +32,24 @@ module.exports = async function handler(req, res) {
     });
 
     const ct = upstream.headers.get("content-type") || "";
-    if (ct.includes("mpegurl") || rawTarget.includes(".m3u8")) {
+    if (ct.includes("mpegurl") || targetUrl.pathname.endsWith(".m3u8") || targetUrl.pathname.endsWith(".m3u")) {
       const playlistText = await upstream.text();
       const base = targetUrl.toString().substring(0, targetUrl.toString().lastIndexOf("/") + 1);
+      const toProxy = (ref) => {
+        const abs = ref.startsWith("http://") || ref.startsWith("https://")
+          ? ref
+          : (ref.startsWith("/") ? `${targetUrl.origin}${ref}` : `${base}${ref}`);
+        return `/api/proxy?url=${encodeURIComponent(abs)}`;
+      };
       const rewritten = playlistText
         .split(/\r?\n/)
         .map((line) => {
           const t = line.trim();
-          if (!t || t.startsWith("#")) return line;
-          const abs = t.startsWith("http://") || t.startsWith("https://")
-            ? t
-            : (t.startsWith("/") ? `${targetUrl.origin}${t}` : `${base}${t}`);
-          return `/api/proxy?url=${encodeURIComponent(abs)}`;
+          if (!t) return line;
+          if (t.startsWith("#")) {
+            return line.replace(/URI="([^"]+)"/gi, (_, uri) => `URI="${toProxy(uri)}"`);
+          }
+          return toProxy(t);
         })
         .join("\n");
       res.setHeader("Content-Type", "application/vnd.apple.mpegurl; charset=utf-8");
@@ -49,8 +57,11 @@ module.exports = async function handler(req, res) {
       return res.status(upstream.status).send(rewritten);
     }
 
+    const isMaskedHlsSeg = (targetUrl.pathname.includes("/hls_") || targetUrl.pathname.includes("/hls/")) &&
+      (/\.(jpg|jpeg|png|gif|webp)$/i.test(targetUrl.pathname));
+
     res.statusCode = upstream.status;
-    res.setHeader("Content-Type", ct || "application/octet-stream");
+    res.setHeader("Content-Type", isMaskedHlsSeg ? "video/mp2t" : (ct || "application/octet-stream"));
     for (const h of ["content-length", "content-range", "accept-ranges"]) {
       const v = upstream.headers.get(h);
       if (v) res.setHeader(h, v);
@@ -59,7 +70,7 @@ module.exports = async function handler(req, res) {
       const safeName = dlName.replace(/[^a-zA-Z0-9._ -]/g, "_");
       res.setHeader("Content-Disposition", `attachment; filename="${safeName}"`);
     }
-    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Cache-Control", isMaskedHlsSeg ? "public, max-age=3600" : "no-cache");
 
     if (!upstream.body) {
       const buf = Buffer.from(await upstream.arrayBuffer());
