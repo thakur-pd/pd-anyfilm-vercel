@@ -516,8 +516,8 @@ async function openDownloadPicker(item, se = 1, ep = 1) {
         <div class="glass-panel">
           <p class="muted-text" style="margin-top:0;">This exact title is not yet available on the direct stream CDN. Install the native Android / TV app for full multi-provider MovieBox + PikaShow offline downloads:</p>
           <div class="download-links">
-            <a class="btn-red" style="text-decoration:none;" href="https://github.com/thakur-pd/pd-anyfilm/releases/download/v1.1.0/Pd-AnyFilm-v1.1.0.apk" target="_blank" rel="noopener noreferrer">📱 Android APK</a>
-            <a class="pill-btn" href="https://github.com/thakur-pd/pd-anyfilm/releases/download/v1.1.0/Pd-AnyFilm-TV-v1.1.0.apk" target="_blank" rel="noopener noreferrer">📺 Android TV APK</a>
+            <a class="btn-red" style="text-decoration:none;" href="https://github.com/thakur-pd/pd-anyfilm/releases/download/v1.1.1/Pd-AnyFilm-v1.1.1.apk" target="_blank" rel="noopener noreferrer">📱 Android APK</a>
+            <a class="pill-btn" href="https://github.com/thakur-pd/pd-anyfilm/releases/download/v1.1.1/Pd-AnyFilm-TV-v1.1.1.apk" target="_blank" rel="noopener noreferrer">📺 Android TV APK</a>
           </div>
         </div>`;
       return;
