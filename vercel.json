@@ -7,6 +7,20 @@
   ],
   "headers": [
     {
+      "source": "/Pd-AnyFilm-TV.apk",
+      "headers": [
+        { "key": "Content-Type", "value": "application/vnd.android.package-archive" },
+        { "key": "Content-Disposition", "value": "attachment; filename=\"Pd-AnyFilm-TV-v1.1.2.apk\"" }
+      ]
+    },
+    {
+      "source": "/Pd-AnyFilm.apk",
+      "headers": [
+        { "key": "Content-Type", "value": "application/vnd.android.package-archive" },
+        { "key": "Content-Disposition", "value": "attachment; filename=\"Pd-AnyFilm-v1.1.2.apk\"" }
+      ]
+    },
+    {
       "source": "/sw.js",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },

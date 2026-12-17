@@ -1,4 +1,7 @@
 .vercel
 node_modules
 *.zip
+*.apk
+.env*.local
+
 .env*
